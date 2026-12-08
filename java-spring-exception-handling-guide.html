@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A detailed study guide to Java exceptions and exception handling in Spring Boot and Spring MVC.">
+  <title>Java &amp; Spring Exception Handling — Study Guide</title>
+  <style>
+    :root { color-scheme: light; --ink:#17212b; --muted:#526170; --line:#d8e0e8; --blue:#1459a6; --pale:#eef5fc; --code:#101923; --green:#eaf6ee; --amber:#fff6df; }
+    * { box-sizing:border-box; }
+    body { margin:0; background:#f4f7fa; color:var(--ink); font:16px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif; }
+    .page { max-width:1000px; margin:0 auto; padding:42px 28px 72px; background:#fff; box-shadow:0 8px 40px #17212b12; }
+    header { padding:24px 28px 30px; border-bottom:3px solid var(--blue); }
+    h1 { margin:0 0 8px; font-size:clamp(2rem,5vw,3rem); line-height:1.12; letter-spacing:-.04em; }
+    .subtitle { color:var(--muted); font-size:1.12rem; margin:0; }
+    h2 { margin-top:2.4em; padding-bottom:.35em; border-bottom:1px solid var(--line); font-size:1.65rem; letter-spacing:-.02em; }
+    h3 { margin-top:1.6em; font-size:1.2rem; }
+    p, li { max-width:82ch; }
+    a { color:var(--blue); }
+    .toc { background:var(--pale); border:1px solid #d4e5f6; padding:18px 22px; border-radius:12px; margin:24px 0; }
+    .toc strong { display:block; margin-bottom:7px; }
+    .toc ol { margin:0; columns:2; padding-left:22px; }
+    .toc li { break-inside:avoid; margin:3px 0; }
+    .callout { border-left:4px solid var(--blue); background:var(--pale); padding:12px 16px; margin:18px 0; }
+    .note { border-left-color:#b67800; background:var(--amber); }
+    .success { border-left-color:#23834a; background:var(--green); }
+    pre { overflow:auto; background:var(--code); color:#e7edf4; padding:18px 20px; border-radius:10px; font:14px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace; }
+    code { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; }
+    p code, li code, td code { background:#edf1f5; color:#17334d; padding:.08em .3em; border-radius:4px; }
+    table { border-collapse:collapse; width:100%; margin:16px 0 24px; font-size:.95rem; }
+    th,td { border:1px solid var(--line); padding:9px 11px; text-align:left; vertical-align:top; }
+    th { background:#f0f4f8; }
+    .q { font-weight:700; margin-bottom:3px; }
+    .answer { margin-top:0; color:#344454; }
+    footer { border-top:1px solid var(--line); color:var(--muted); margin-top:50px; padding-top:18px; font-size:.9rem; }
+    @media(max-width:650px) { .page{padding:24px 17px 48px}.toc ol{columns:1}table{font-size:.86rem}th,td{padding:7px} }
+    @media print { body{background:#fff}.page{box-shadow:none;max-width:none;padding:0} a{color:inherit;text-decoration:none} pre{white-space:pre-wrap;word-break:break-word} h2,h3{break-after:avoid} }
+  </style>
+</head>
+<body>
+<main class="page">
+  <header>
+    <h1>Java &amp; Spring Exception Handling</h1>
+    <p class="subtitle">A detailed study guide: Java fundamentals, Spring Boot global handling, Spring MVC internals, handler selection, validation, and interview answers.</p>
+  </header>
+
+  <nav class="toc" aria-label="Table of contents">
+    <strong>In this guide</strong>
+    <ol>
+      <li><a href="#java">Java exception basics</a></li>
+      <li><a href="#global">Global handling in Spring Boot</a></li>
+      <li><a href="#flow">Spring MVC exception flow</a></li>
+      <li><a href="#selection">How handlers are selected</a></li>
+      <li><a href="#catalog">Common exceptions and statuses</a></li>
+      <li><a href="#validation">@Valid and @Validated</a></li>
+      <li><a href="#interview">Interview questions and answers</a></li>
+      <li><a href="#practices">Practical design guidance</a></li>
+    </ol>
+  </nav>
+
+  <section id="java">
+    <h2>1. Java exception handling basics</h2>
+    <p>An exception is an object that represents an abnormal condition during program execution. Java throws it; code can catch and handle it. If no matching handler exists, the exception propagates up the call stack and may terminate the current thread with a stack trace.</p>
+    <pre><code>try {
+    int result = 10 / 0;
+} catch (ArithmeticException ex) {
+    System.out.println("Cannot divide by zero");
+}</code></pre>
+    <ul>
+      <li><code>try</code> contains operations that may fail.</li>
+      <li><code>catch</code> handles a matching exception type.</li>
+      <li><code>finally</code> runs during normal completion or exception handling, commonly for cleanup.</li>
+      <li>Try-with-resources is generally preferred for closeable resources because Java closes them automatically.</li>
+    </ul>
+    <pre><code>try (var reader = Files.newBufferedReader(Path.of("notes.txt"))) {
+    System.out.println(reader.readLine());
+} catch (IOException ex) {
+    System.err.println("Could not read the file");
+}</code></pre>
+    <p><strong>Checked exceptions</strong>, such as <code>IOException</code>, must be caught or declared with <code>throws</code>. <strong>Unchecked exceptions</strong>, including <code>NullPointerException</code> and <code>IllegalArgumentException</code>, do not require that declaration and often signal a programming error or invalid input.</p>
+    <p><code>throw</code> raises an exception at a particular point; <code>throws</code> declares that a method may pass an exception to its caller.</p>
+    <pre><code>static void setAge(int age) {
+    if (age &lt; 0) {
+        throw new IllegalArgumentException("Age cannot be negative");
+    }
+}</code></pre>
+  </section>
+
+  <section id="global">
+    <h2>2. Global exception handling in Spring Boot</h2>
+    <p>For a REST API, define a class annotated with <code>@RestControllerAdvice</code> and put <code>@ExceptionHandler</code> methods inside it. Spring discovers the advice as a bean and applies its handlers across matching controllers. The return value has response-body semantics, so an object can be serialized to JSON.</p>
+    <pre><code>@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    @ExceptionHandler(ResourceNotFoundException.class)
+    public ResponseEntity&lt;ApiError&gt; handleNotFound(
+            ResourceNotFoundException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(new ApiError(404, ex.getMessage()));
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity&lt;ApiError&gt; handleInvalidBody(
+            MethodArgumentNotValidException ex) {
+        String message = ex.getBindingResult().getFieldErrors().stream()
+                .map(error -&gt; error.getField() + ": " + error.getDefaultMessage())
+                .findFirst()
+                .orElse("Invalid request");
+        return ResponseEntity.badRequest()
+                .body(new ApiError(400, message));
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity&lt;ApiError&gt; handleUnexpected(Exception ex) {
+        // Log ex with a logger; keep internal details out of the public response.
+        return ResponseEntity.internalServerError()
+                .body(new ApiError(500, "An unexpected error occurred"));
+    }
+}
+
+public record ApiError(int status, String message) {}</code></pre>
+    <p>Throw application-specific exceptions from the service layer when a meaningful condition occurs, then translate them at the HTTP boundary:</p>
+    <pre><code>if (user == null) {
+    throw new ResourceNotFoundException("User not found");
+}</code></pre>
+    <div class="callout"><strong>Important:</strong> Global controller advice participates in Spring MVC request handling. It does not wrap every thread or every part of the application. Security filters, servlet filters, and scheduled/background jobs may need separate error handling.</div>
+  </section>
+
+  <section id="flow">
+    <h2>3. What happens after a controller throws?</h2>
+    <ol>
+      <li>The servlet container passes the request to Spring MVC’s <code>DispatcherServlet</code>.</li>
+      <li>Spring finds a controller method and invokes it.</li>
+      <li>If the controller or a called component throws, normal controller execution stops and the exception returns to the MVC request pipeline.</li>
+      <li><code>DispatcherServlet</code> asks its <code>HandlerExceptionResolver</code> chain to resolve the exception.</li>
+      <li><code>ExceptionHandlerExceptionResolver</code> searches for a matching <code>@ExceptionHandler</code>, first locally on the controller, then in applicable advice.</li>
+      <li>If a handler is found, Spring invokes it and processes its return value. A <code>ResponseEntity</code> controls status, headers, and body; response-body semantics allow JSON serialization.</li>
+      <li>If no resolver handles the exception, it can propagate to the servlet container. Spring Boot provides a default <code>/error</code> mapping for error responses.</li>
+    </ol>
+    <p>Other resolver behavior includes mapping Spring MVC exceptions to HTTP statuses via <code>DefaultHandlerExceptionResolver</code> and interpreting <code>@ResponseStatus</code> or <code>ResponseStatusException</code> via <code>ResponseStatusExceptionResolver</code>. Exact internals can vary by framework version and configuration.</p>
+    <div class="callout note"><strong>Boundary to remember:</strong> controller advice is built on the MVC dispatcher and handler-resolver flow. An exception raised before the controller pipeline—for example, in an authentication filter—may not reach it.</div>
+  </section>
+
+  <section id="selection">
+    <h2>4. How Spring selects an exception handler</h2>
+    <h3>Specificity inside one controller or advice</h3>
+    <p>Spring matches the thrown exception type against handler declarations. Among matching methods in the same controller/advice class, the closest exception type is preferred. Thus, if both <code>IllegalArgumentException</code> and <code>Exception</code> handlers match, the specific handler wins.</p>
+    <pre><code>@ExceptionHandler(IllegalArgumentException.class)
+ResponseEntity&lt;ApiError&gt; handleBadInput(IllegalArgumentException ex) { ... }
+
+@ExceptionHandler(Exception.class)
+ResponseEntity&lt;ApiError&gt; handleFallback(Exception ex) { ... }</code></pre>
+    <p>Spring can match nested causes as well as the top-level exception. Within a given advice class, a root exception match is generally preferred to matching only a nested cause.</p>
+    <h3>Across advice classes</h3>
+    <p>Advice beans are considered by order. The first advice with a matching handler is used. Therefore, an exception match in higher-priority advice can be chosen before a more specific match in lower-priority advice. Use <code>@Order</code> or implement <code>Ordered</code> when multiple advice classes are intentional.</p>
+    <pre><code>@Order(1)
+@RestControllerAdvice
+class ApiAdvice { /* higher priority */ }
+
+@Order(2)
+@RestControllerAdvice
+class FallbackAdvice { /* lower priority */ }</code></pre>
+    <p>Controller-local handlers are considered before global advice handlers. Keep a generic <code>Exception.class</code> handler as a fallback, and define specific handlers for expected application and request errors.</p>
+  </section>
+
+  <section id="catalog">
+    <h2>5. Common exceptions and typical HTTP mappings</h2>
+    <table>
+      <thead><tr><th>Exception</th><th>Typical status</th><th>Common meaning</th></tr></thead>
+      <tbody>
+        <tr><td><code>MethodArgumentNotValidException</code></td><td>400 Bad Request</td><td>Request DTO failed validation with <code>@Valid</code>/<code>@Validated</code>.</td></tr>
+        <tr><td><code>ConstraintViolationException</code></td><td>400 Bad Request</td><td>Constraint on a query parameter, path variable, or method call failed (context matters).</td></tr>
+        <tr><td><code>HandlerMethodValidationException</code></td><td>400 Bad Request</td><td>Spring MVC method validation failed in recent Spring Framework versions.</td></tr>
+        <tr><td><code>HttpMessageNotReadableException</code></td><td>400 Bad Request</td><td>Malformed JSON or request body cannot be read.</td></tr>
+        <tr><td><code>MissingServletRequestParameterException</code></td><td>400 Bad Request</td><td>Required query parameter is missing.</td></tr>
+        <tr><td><code>MethodArgumentTypeMismatchException</code></td><td>400 Bad Request</td><td>Path/query value cannot be converted to the expected Java type.</td></tr>
+        <tr><td>Custom <code>ResourceNotFoundException</code></td><td>404 Not Found</td><td>Requested resource does not exist.</td></tr>
+        <tr><td><code>HttpRequestMethodNotSupportedException</code></td><td>405 Method Not Allowed</td><td>Endpoint does not support the supplied HTTP method.</td></tr>
+        <tr><td><code>HttpMediaTypeNotSupportedException</code></td><td>415 Unsupported Media Type</td><td>Request content type is unsupported.</td></tr>
+        <tr><td><code>DataIntegrityViolationException</code></td><td>409 Conflict, often</td><td>Database constraint conflict, such as a duplicate key.</td></tr>
+        <tr><td>Security authentication/authorization exceptions</td><td>401 or 403</td><td>Authentication or permission failure; commonly handled in Spring Security’s filter chain.</td></tr>
+        <tr><td><code>Exception</code></td><td>500 Internal Server Error</td><td>Fallback for an unexpected server failure.</td></tr>
+      </tbody>
+    </table>
+    <p>These are common mappings, not universal laws. Choose a status based on the API’s contract and the client’s ability to correct or retry the request.</p>
+  </section>
+
+  <section id="validation">
+    <h2>6. <code>@Valid</code> versus <code>@Validated</code></h2>
+    <p>Both can trigger Bean Validation. <code>@Valid</code> comes from Jakarta Bean Validation and is the common choice for validating DTOs and cascading into nested properties. Spring’s <code>@Validated</code> also supports validation groups and is used for Spring method-validation features.</p>
+    <table>
+      <thead><tr><th>Feature</th><th><code>@Valid</code></th><th><code>@Validated</code></th></tr></thead>
+      <tbody>
+        <tr><td>Origin</td><td>Jakarta Bean Validation</td><td>Spring Framework</td></tr>
+        <tr><td>Validate a request DTO</td><td>Yes</td><td>Yes</td></tr>
+        <tr><td>Cascade into nested fields</td><td>Yes, when placed on the nested property/parameter</td><td>Yes</td></tr>
+        <tr><td>Select groups on annotation</td><td>No</td><td>Yes: <code>@Validated(Create.class)</code></td></tr>
+        <tr><td>Common additional use</td><td>Request DTO validation</td><td>Group selection and Spring method validation</td></tr>
+      </tbody>
+    </table>
+    <h3>Ordinary DTO validation</h3>
+    <pre><code>public class CreateUserRequest {
+    @NotBlank
+    private String name;
+
+    @Email
+    private String email;
+
+    // getters and setters
+}
+
+@PostMapping("/users")
+ResponseEntity&lt;Void&gt; create(
+        @Valid @RequestBody CreateUserRequest request) {
+    // This method proceeds only when validation succeeds.
+    return ResponseEntity.ok().build();
+}</code></pre>
+    <p>With a Bean Validation implementation on the classpath, Spring validates the DTO after binding/deserializing it. Validation failure commonly raises <code>MethodArgumentNotValidException</code>, unless the method accepts a following <code>BindingResult</code> to inspect the errors itself.</p>
+    <h3>Nested validation</h3>
+    <pre><code>public class CreateUserRequest {
+    @NotBlank
+    private String name;
+
+    @NotNull
+    @Valid // cascades validation into Address fields
+    private Address address;
+}
+
+public class Address {
+    @NotBlank
+    private String city;
+}</code></pre>
+    <h3>Groups with <code>@Validated</code></h3>
+    <p>Groups allow the same DTO to enforce different rules for different operations. By default, constraints belong to the <code>Default</code> group; explicitly grouped constraints run only when that group is selected.</p>
+    <pre><code>public interface Create {}
+public interface Update {}
+
+public class UserRequest {
+    @Null(groups = Create.class)
+    @NotNull(groups = Update.class)
+    private Long id;
+
+    @NotBlank
+    private String name;
+}
+
+@PostMapping("/users")
+void create(@Validated(Create.class) @RequestBody UserRequest request) { }
+
+@PutMapping("/users/{id}")
+void update(@Validated(Update.class) @RequestBody UserRequest request) { }</code></pre>
+    <p>Here, create requires the ID to be null; update requires it to be present. The ungrouped <code>@NotBlank</code> constraint belongs to the default group, so if it must run alongside custom groups, define group inheritance or include the default group as appropriate to the validation design.</p>
+    <div class="callout note"><strong>Recent Spring MVC detail:</strong> Spring Framework 6.1+ has built-in controller method validation. Constraints placed directly on parameters, such as <code>@NotBlank @RequestParam String name</code>, can produce <code>HandlerMethodValidationException</code>. DTO validation commonly produces <code>MethodArgumentNotValidException</code>. A central handler should account for both when needed. A class-level <code>@Validated</code> on a controller can route method validation through AOP; remove it when relying on the newer MVC built-in method validation.</div>
+    <p><strong>Rule of thumb:</strong> use <code>@Valid</code> for ordinary object and nested DTO validation. Use <code>@Validated</code> when you need validation groups or Spring’s method-validation behavior.</p>
+  </section>
+
+  <section id="interview">
+    <h2>7. Spring exception handling interview questions and answers</h2>
+    <h3>Fundamentals</h3>
+    <p class="q">1. What is the difference between a Java exception and an HTTP error response?</p><p class="answer">An exception is an in-process Java object representing failure. An HTTP error is the server’s client-facing status and response body. Spring translates one into the other at the web boundary.</p>
+    <p class="q">2. What do <code>@ExceptionHandler</code>, <code>@ControllerAdvice</code>, and <code>@RestControllerAdvice</code> do?</p><p class="answer"><code>@ExceptionHandler</code> marks a method for exception handling. <code>@ControllerAdvice</code> shares handlers across controllers. <code>@RestControllerAdvice</code> adds response-body behavior for REST-style responses.</p>
+    <p class="q">3. Local versus global handler?</p><p class="answer">A local handler belongs to one controller; advice handlers can apply across controllers. Local handlers are considered first.</p>
+    <p class="q">4. What happens after a controller throws?</p><p class="answer">The exception returns to the MVC pipeline, where <code>DispatcherServlet</code> delegates it to <code>HandlerExceptionResolver</code> implementations. A matching exception handler can build the response; otherwise, the exception can propagate to container/Boot error handling.</p>
+    <p class="q">5. <code>throw</code> versus <code>throws</code>?</p><p class="answer"><code>throw</code> raises an exception; <code>throws</code> declares possible propagation in a method signature.</p>
+    <h3>Handler behavior</h3>
+    <p class="q">6. How does Spring choose a specific or general handler?</p><p class="answer">Within one controller/advice, the closest matching exception type wins. A specific type is preferred over a superclass such as <code>Exception</code>; nested causes can also be considered.</p>
+    <p class="q">7. How do multiple advice classes get precedence?</p><p class="answer">Use <code>@Order</code> or <code>Ordered</code>. Advice is considered by order, and the first advice with a match is used.</p>
+    <p class="q">8. Can one handler cover several types?</p><p class="answer">Yes. Declare multiple types in <code>@ExceptionHandler({TypeA.class, TypeB.class})</code>. Separate methods can be clearer where response behavior differs.</p>
+    <p class="q">9. What if an exception handler throws?</p><p class="answer">The new exception re-enters the remaining resolution flow. If unresolved, it can propagate out to container-level error handling. Keep handlers simple and robust.</p>
+    <p class="q">10. Can it handle filter and background-job exceptions?</p><p class="answer">Generally not through MVC advice. Filters and security operate outside/before controller dispatch, and jobs have no HTTP controller request. Handle errors in those layers.</p>
+    <h3>HTTP responses and validation</h3>
+    <p class="q">11. How do you return a custom error body and status?</p><p class="answer">Return <code>ResponseEntity&lt;ErrorBody&gt;</code> from the handler, setting the status and body explicitly.</p>
+    <p class="q">12. How do you handle <code>@Valid</code> request-body failures?</p><p class="answer">Handle <code>MethodArgumentNotValidException</code>, extract field errors from the binding result, and return a structured 400 response.</p>
+    <p class="q">13. How do you handle query/path validation?</p><p class="answer">Apply constraints to method parameters and enable the relevant validation support. Handle <code>ConstraintViolationException</code> or, with newer Spring MVC method validation, <code>HandlerMethodValidationException</code>, depending on setup/version.</p>
+    <p class="q">14. Explain 400, 404, 409, 500.</p><p class="answer">400 means invalid request; 404 means resource absent; 409 means state conflict; 500 means unexpected server failure.</p>
+    <p class="q">15. Why use a consistent error format?</p><p class="answer">It makes client parsing predictable and simplifies logging, UX, and support across endpoints.</p>
+    <h3>Spring-specific cases</h3>
+    <p class="q">16. Malformed JSON?</p><p class="answer">Handle <code>HttpMessageNotReadableException</code> and return 400 with a safe message that does not expose parser internals.</p>
+    <p class="q">17. Resource not found?</p><p class="answer">Throw a custom not-found exception from the service, map it in advice to 404, and provide a client-safe message.</p>
+    <p class="q">18. Database constraint violation?</p><p class="answer">Handle <code>DataIntegrityViolationException</code>; return 409 when the client request conflicts with existing data. Do not expose raw SQL/database messages.</p>
+    <p class="q">19. Why special handling for Spring Security?</p><p class="answer">Security filters may reject a request before controller dispatch. Configure an <code>AuthenticationEntryPoint</code> for authentication failures and an <code>AccessDeniedHandler</code> for authorization failures.</p>
+    <p class="q">20. What is <code>ResponseEntityExceptionHandler</code>?</p><p class="answer">A Spring base class that handles many built-in MVC exceptions and offers override hooks to customize their response bodies and statuses.</p>
+    <h3>Design and debugging</h3>
+    <p class="q">21. Why use a catch-all handler, and what can go wrong?</p><p class="answer">It gives unexpected failures a consistent fallback response, usually 500. If too broad or used alone, it can hide distinctions and swallow errors that deserve specific treatment.</p>
+    <p class="q">22. Should clients see exception messages or stack traces?</p><p class="answer">Return safe, actionable messages. Keep stack traces and internal details in protected server logs.</p>
+    <p class="q">23. Where should unexpected errors be logged?</p><p class="answer">At the boundary that turns the failure into an error response, usually the fallback handler. Include useful context/correlation ID and avoid secrets or duplicate logging.</p>
+    <p class="q">24. How do you include a request/correlation ID?</p><p class="answer">Create or accept it in a filter/interceptor, store it in request context, then add it to logs and the error response so support can correlate client reports.</p>
+    <p class="q">25. How do you test global handlers?</p><p class="answer">Use <code>MockMvc</code> to invoke endpoints that trigger known failures. Assert status, content type, and error JSON fields—for example, 404 plus the expected body for a missing resource.</p>
+  </section>
+
+  <section id="practices">
+    <h2>8. Practical design checklist</h2>
+    <ul>
+      <li>Map expected domain failures to explicit, meaningful HTTP statuses.</li>
+      <li>Use a stable error schema, such as <code>{ status, code, message, path, timestamp, fieldErrors }</code>.</li>
+      <li>Keep detailed causes and stack traces in server logs; return safe messages to clients.</li>
+      <li>Use specific handlers for known cases, with a generic 500 handler as the fallback.</li>
+      <li>Handle both body-validation and method-validation exception types when the Spring version and controller signatures require it.</li>
+      <li>Remember that authentication/security filters, servlet filters, and asynchronous jobs have separate error boundaries.</li>
+      <li>Test status, headers/content type, and body shape—not only that the handler method was called.</li>
+    </ul>
+    <div class="callout success"><strong>Interview summary:</strong> Spring MVC routes controller failures through a resolver chain. <code>@ExceptionHandler</code> methods provide mappings, advice makes them reusable, the most specific match wins within one advice class, and a well-designed API translates failures into safe, consistent HTTP responses.</div>
+  </section>
+
+  <footer>
+    <p>Prepared as a standalone learning reference. Spring validation behavior can differ by Spring Framework/Spring Boot version; check the documentation for the version used by your project. Useful references: <a href="https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-controller/ann-advice.html">Controller advice</a>, <a href="https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-controller/ann-exceptionhandler.html">Exception handlers</a>, <a href="https://docs.spring.io/spring-framework/reference/web/webmvc/mvc-servlet/exceptionhandlers.html">MVC exception resolution</a>, <a href="https://docs.spring.io/spring-framework/reference/6.2/web/webmvc/mvc-controller/ann-validation.html">Spring MVC validation</a>.</p>
+  </footer>
+</main>
+</body>
+</html>
